@@ -1,0 +1,788 @@
+<!DOCTYPE html>
+<html lang="ja">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DAアルゴリズム モンテカルロ【第3型・多段階選抜方式】</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f5f7fa;
+            color: #333;
+            margin: 0;
+            padding: 20px;
+        }
+
+        h1 {
+            font-size: 22px;
+            color: #2c3e50;
+            border-bottom: 2px solid #8e44ad;
+            padding-bottom: 10px;
+        }
+
+        .container {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        .panel {
+            background: #fff;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.1);
+        }
+
+        .flex-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 15px;
+            align-items: flex-end;
+        }
+
+        .form-group {
+            flex: 1;
+            min-width: 130px;
+        }
+
+        label {
+            display: block;
+            font-weight: bold;
+            margin-bottom: 5px;
+            font-size: 13px;
+            color: #34495e;
+        }
+
+        input[type="number"],
+        input[type="text"] {
+            width: 100%;
+            padding: 6px;
+            box-sizing: border-box;
+            border: 1px solid #bdc3c7;
+            border-radius: 4px;
+            font-family: monospace;
+        }
+
+        button {
+            background-color: #8e44ad;
+            color: white;
+            padding: 8px 12px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-weight: bold;
+            font-size: 13px;
+        }
+
+        button:hover {
+            background-color: #9b59b6;
+        }
+
+        button.btn-danger {
+            background-color: #e74c3c;
+            padding: 4px 8px;
+            font-size: 11px;
+        }
+
+        button.btn-danger:hover {
+            background-color: #c0392b;
+        }
+
+        button.btn-success {
+            background-color: #27ae60;
+        }
+
+        button.btn-success:hover {
+            background-color: #2ecc71;
+        }
+
+        button.btn-warning {
+            background-color: #f39c12;
+        }
+
+        button.btn-warning:hover {
+            background-color: #d35400;
+        }
+
+        button.btn-large {
+            font-size: 16px;
+            padding: 12px;
+            margin-top: 10px;
+            width: 48%;
+        }
+
+        button.btn-viewer {
+            background-color: #34495e;
+            font-size: 16px;
+            padding: 12px;
+            margin-top: 10px;
+            width: 48%;
+        }
+
+        button.btn-viewer:hover {
+            background-color: #2c3e50;
+        }
+
+        .button-group {
+            display: flex;
+            justify-content: space-between;
+        }
+
+        .table-container {
+            overflow-x: auto;
+            overflow-y: auto;
+            margin-top: 10px;
+            max-height: 450px;
+            border: 1px solid #ccc;
+        }
+
+        table {
+            border-collapse: separate;
+            border-spacing: 0;
+            font-size: 11px;
+            white-space: nowrap;
+            width: max-content;
+        }
+
+        th,
+        td {
+            padding: 4px 5px;
+            text-align: center;
+            vertical-align: middle;
+            border-right: 1px solid #bdc3c7;
+            border-bottom: 1px solid #bdc3c7;
+        }
+
+        th:first-child,
+        td:first-child {
+            border-left: 1px solid #bdc3c7;
+        }
+
+        thead tr:first-child th {
+            border-top: 1px solid #bdc3c7;
+        }
+
+        th {
+            position: sticky;
+            background-color: #f8f9fa;
+            color: #2c3e50;
+            z-index: 10;
+            box-sizing: border-box;
+        }
+
+        thead tr:nth-child(1) th {
+            top: 0;
+            height: 32px;
+        }
+
+        thead tr:nth-child(2) th {
+            top: 31px;
+            z-index: 9;
+            height: 32px;
+        }
+
+        td input {
+            width: 40px;
+            text-align: center;
+            padding: 2px;
+            font-size: 11px;
+            border: 1px solid #ccc;
+            border-radius: 3px;
+        }
+
+        .col-name input {
+            width: 65px;
+        }
+
+        /* 領域の色分け */
+        th.col-s1,
+        td.col-s1 {
+            background-color: #f4ecf7;
+        }
+
+        th.col-s2,
+        td.col-s2 {
+            background-color: #e8daef;
+        }
+
+        th.col-s3,
+        td.col-s3 {
+            background-color: #d7bde2;
+        }
+
+        th.col-y,
+        td.col-y {
+            background-color: #eaf2f8;
+        }
+
+        th.col-e,
+        td.col-e {
+            background-color: #f5eef8;
+        }
+
+        th.col-r,
+        td.col-r {
+            background-color: #fcf3cf;
+        }
+
+        .info-box {
+            background-color: #f4ecf7;
+            color: #6c3483;
+            padding: 12px;
+            border-radius: 6px;
+            margin-bottom: 15px;
+            line-height: 1.4;
+            font-size: 13px;
+            border-left: 4px solid #8e44ad;
+        }
+
+        .stats {
+            display: flex;
+            justify-content: space-between;
+            gap: 10px;
+            margin-top: 15px;
+        }
+
+        .stat-box {
+            background: #fdfefe;
+            padding: 15px;
+            border-radius: 8px;
+            text-align: center;
+            flex: 1;
+            border: 1px solid #ebdef0;
+        }
+
+        .stat-value {
+            font-size: 24px;
+            font-weight: bold;
+            color: #8e44ad;
+            margin-top: 5px;
+        }
+
+        #log-viewer {
+            display: none;
+            margin-top: 20px;
+            background: #1e1e1e;
+            color: #d4d4d4;
+            padding: 15px;
+            border-radius: 8px;
+            height: 400px;
+            overflow-y: auto;
+            font-family: Consolas, monospace;
+            font-size: 12px;
+            line-height: 1.6;
+            border: 1px solid #444;
+        }
+
+        .log-apply {
+            color: #569cd6;
+        }
+
+        .log-accept {
+            color: #4ec9b0;
+        }
+
+        .log-reject {
+            color: #f44747;
+        }
+
+        .log-info {
+            color: #ce9178;
+        }
+
+        .log-end {
+            color: #dcdcaa;
+            font-weight: bold;
+        }
+
+        #sys-console {
+            background: #fee;
+            border: 1px solid #e74c3c;
+            color: #c0392b;
+            padding: 10px;
+            border-radius: 4px;
+            margin-top: 15px;
+            display: none;
+            font-size: 12px;
+            font-family: monospace;
+        }
+    </style>
+</head>
+
+<body>
+
+    <h1>DAアルゴリズム モンテカルロ【第3型・多段階選抜方式版】</h1>
+
+    <div class="container">
+        <div class="panel">
+            <h3>1. 全体設定 (Global Parameters)</h3>
+            <div class="flex-row">
+                <div class="form-group"><label>試行回数 (Iterations)</label><input type="number" id="iterations"
+                        value="500"></div>
+                <div class="form-group"><label>受験生数 (Students)</label><input type="number" id="num_students"
+                        value="100"></div>
+                <div class="form-group"><label>志望校記入数 (Prefs)</label><input type="number" id="num_prefs" value="5"
+                        max="20"></div>
+                <div class="form-group"><label>本番のブレ幅 (σ)</label><input type="number" id="sigma" value="4.0" step="0.5">
+                </div>
+            </div>
+        </div>
+
+        <div class="panel">
+            <h3>2. 第3型（多段階選抜方式）の選抜ルール</h3>
+            <div class="info-box">
+                各高校の定員(Q)を3つのステージ（第1次〜第3次選考）に分割し、それぞれ異なる評価比重（学力α：調査書β）で判定します。<br>
+                <strong>第1次選考:</strong> 全出願者の中から、第1次の比重で計算した上位者を定員割合分だけ合格させます。<br>
+                <strong>第2次選考:</strong> 第1次で漏れた出願者のみを対象に、第2次の比重で計算した上位者を定員割合分だけ合格させます。<br>
+                <strong>第3次選考:</strong> 第2次でも漏れた出願者のみを対象に、第3次の比重で計算した上位者を残りの定員分合格させます。<br>
+                ※DAアルゴリズムの過程で新しい出願者が現れた場合、全員のスコアと枠への振り分けが再計算され、もっとも優先度の低い枠外の生徒が玉突きで拒否されます。
+            </div>
+        </div>
+
+        <div class="panel">
+            <h3>3. 各高校のパラメーター (School Profiles)</h3>
+            <div class="flex-row" style="margin-bottom: 5px;">
+                <button id="btn-add-manual" class="btn-success">+ 手動で1校追加</button>
+                <div
+                    style="display: flex; gap: 10px; align-items: center; background: #eee; padding: 5px 10px; border-radius: 4px;">
+                    <label style="margin:0;">自動生成数:</label>
+                    <input type="number" id="auto_gen_count" value="5" style="width: 60px;">
+                    <button id="btn-add-auto" class="btn-warning">ランダムな高校を一括追加</button>
+                    <button id="btn-clear-schools" class="btn-danger">全削除</button>
+                </div>
+            </div>
+
+            <div class="table-container">
+                <table id="schools_table">
+                    <thead>
+                        <tr>
+                            <th rowspan="2">高校名</th>
+                            <th rowspan="2" title="定員">Q</th>
+                            <th colspan="3" class="col-s1">第1次選考 (基本枠)</th>
+                            <th colspan="3" class="col-s2">第2次選考 (学力特化等)</th>
+                            <th colspan="2" class="col-s3">第3次選考 (内申特化等)</th>
+                            <th colspan="3" class="col-y">学年比重</th>
+                            <th colspan="5" class="col-e">学力ウェイト (WE)</th>
+                            <th colspan="9" class="col-r">調査書ウェイト (WR:9教科)</th>
+                            <th rowspan="2">操作</th>
+                        </tr>
+                        <tr>
+                            <th class="col-s1" title="定員の割合(%)">%</th>
+                            <th class="col-s1">α(学)</th>
+                            <th class="col-s1">β(調)</th>
+                            <th class="col-s2" title="定員の割合(%)">%</th>
+                            <th class="col-s2">α(学)</th>
+                            <th class="col-s2">β(調)</th>
+                            <th class="col-s3">α(学)</th>
+                            <th class="col-s3">β(調)</th>
+
+                            <th class="col-y">1年</th>
+                            <th class="col-y">2年</th>
+                            <th class="col-y">3年</th>
+                            <th class="col-e">国</th>
+                            <th class="col-e">数</th>
+                            <th class="col-e">英</th>
+                            <th class="col-e">社</th>
+                            <th class="col-e">理</th>
+                            <th class="col-r">国</th>
+                            <th class="col-r">数</th>
+                            <th class="col-r">英</th>
+                            <th class="col-r">社</th>
+                            <th class="col-r">理</th>
+                            <th class="col-r">音</th>
+                            <th class="col-r">体</th>
+                            <th class="col-r">美</th>
+                            <th class="col-r">技</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="panel">
+            <div class="button-group">
+                <button class="btn-large" id="btn-run-stats">モンテカルロ分析 (統計)</button>
+                <button class="btn-viewer" id="btn-run-viewer">1回実行して過程をビューイング</button>
+            </div>
+
+            <div id="sys-console"></div>
+            <div id="log-viewer"></div>
+
+            <div class="stats" id="stats-container" style="display: none;">
+                <div class="stat-box">
+                    <div class="desc">平均あぶれ人数</div>
+                    <div class="stat-value" id="stat-avg">0.0</div>
+                </div>
+                <div class="stat-box">
+                    <div class="desc">最大あぶれ人数</div>
+                    <div class="stat-value" id="stat-max">0</div>
+                </div>
+                <div class="stat-box">
+                    <div class="desc">あぶれゼロ確率</div>
+                    <div class="stat-value" id="stat-prob">0%</div>
+                </div>
+            </div>
+
+            <canvas id="resultChart" style="margin-top: 20px; max-height: 350px; display: none;"></canvas>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            let myChart = null;
+            let schoolCounter = 1;
+
+            function logError(msg) {
+                const con = document.getElementById('sys-console');
+                con.style.display = 'block';
+                con.innerText = "[エラー] " + msg;
+            }
+            function clearError() { document.getElementById('sys-console').style.display = 'none'; }
+
+            function addSchoolRow(data = {}) {
+                try {
+                    const d = Object.assign({
+                        name: "高" + schoolCounter++, Q: 10,
+                        s1_r: 80, s1_a: 5, s1_b: 5, // 第1次: 80%, 学力5:調査書5
+                        s2_r: 10, s2_a: 8, s2_b: 2, // 第2次: 10%, 学力8:調査書2
+                        s3_a: 2, s3_b: 8,           // 第3次: (残り10%), 学力2:調査書8
+                        y1: 1, y2: 1, y3: 2,
+                        we: [1, 1, 1, 1, 1], wr: [1, 1, 1, 1, 1, 1, 1, 1, 1]
+                    }, data);
+
+                    const tbody = document.querySelector("#schools_table tbody");
+                    const tr = document.createElement("tr");
+
+                    let html = `
+                        <td class="col-name"><input type="text" value="${d.name}"></td>
+                        <td><input type="number" class="val-q" value="${d.Q}" min="1"></td>
+                        <td class="col-s1"><input type="number" class="val-s1-r" value="${d.s1_r}" min="0" max="100"></td>
+                        <td class="col-s1"><input type="number" class="val-s1-a" value="${d.s1_a}" min="0" step="0.5"></td>
+                        <td class="col-s1"><input type="number" class="val-s1-b" value="${d.s1_b}" min="0" step="0.5"></td>
+                        
+                        <td class="col-s2"><input type="number" class="val-s2-r" value="${d.s2_r}" min="0" max="100"></td>
+                        <td class="col-s2"><input type="number" class="val-s2-a" value="${d.s2_a}" min="0" step="0.5"></td>
+                        <td class="col-s2"><input type="number" class="val-s2-b" value="${d.s2_b}" min="0" step="0.5"></td>
+                        
+                        <td class="col-s3"><input type="number" class="val-s3-a" value="${d.s3_a}" min="0" step="0.5"></td>
+                        <td class="col-s3"><input type="number" class="val-s3-b" value="${d.s3_b}" min="0" step="0.5"></td>
+                        
+                        <td class="col-y"><input type="number" class="val-y1" value="${d.y1}" step="0.5"></td>
+                        <td class="col-y"><input type="number" class="val-y2" value="${d.y2}" step="0.5"></td>
+                        <td class="col-y"><input type="number" class="val-y3" value="${d.y3}" step="0.5"></td>
+                    `;
+                    d.we.forEach((v, i) => { html += `<td class="col-e"><input type="number" class="val-we${i}" value="${v}" step="0.25"></td>`; });
+                    d.wr.forEach((v, i) => { html += `<td class="col-r"><input type="number" class="val-wr${i}" value="${v}" step="0.25"></td>`; });
+                    html += `<td><button class="btn-danger btn-delete-row">削除</button></td>`;
+
+                    tr.innerHTML = html;
+                    tr.querySelector('.btn-delete-row').addEventListener('click', function () { this.closest('tr').remove(); });
+                    tbody.appendChild(tr);
+                    clearError();
+                } catch (e) { logError(e.message); }
+            }
+
+            function generateRandomSchools(count) {
+                const num = count > 0 ? count : (parseInt(document.getElementById('auto_gen_count').value) || 1);
+                for (let i = 0; i < num; i++) {
+                    const q = Math.floor(Math.random() * 21) + 10;
+                    const getW = () => Math.random() < 0.2 ? (Math.random() < 0.5 ? 1.5 : 2.0) : 1.0;
+                    addSchoolRow({ Q: q, we: Array.from({ length: 5 }, getW), wr: Array.from({ length: 9 }, getW) });
+                }
+            }
+
+            document.getElementById('btn-add-manual').addEventListener('click', () => addSchoolRow());
+            document.getElementById('btn-add-auto').addEventListener('click', () => generateRandomSchools(0));
+            document.getElementById('btn-clear-schools').addEventListener('click', () => {
+                document.querySelector("#schools_table tbody").innerHTML = "";
+                schoolCounter = 1;
+            });
+            document.getElementById('btn-run-stats').addEventListener('click', runMonteCarlo);
+            document.getElementById('btn-run-viewer').addEventListener('click', runSingleAndView);
+
+            generateRandomSchools(5); // 初期化時に5校生成
+
+            function getSchoolsData() {
+                const rows = document.querySelectorAll("#schools_table tbody tr");
+                let schools = [];
+                rows.forEach((row, index) => {
+                    schools.push({
+                        id: index,
+                        name: row.querySelector("input[type='text']").value,
+                        Q: parseInt(row.querySelector(".val-q").value) || 0,
+                        s1: { r: parseFloat(row.querySelector(".val-s1-r").value) || 0, a: parseFloat(row.querySelector(".val-s1-a").value) || 0, b: parseFloat(row.querySelector(".val-s1-b").value) || 0 },
+                        s2: { r: parseFloat(row.querySelector(".val-s2-r").value) || 0, a: parseFloat(row.querySelector(".val-s2-a").value) || 0, b: parseFloat(row.querySelector(".val-s2-b").value) || 0 },
+                        s3: { a: parseFloat(row.querySelector(".val-s3-a").value) || 0, b: parseFloat(row.querySelector(".val-s3-b").value) || 0 },
+                        Y: [parseFloat(row.querySelector(".val-y1").value) || 0, parseFloat(row.querySelector(".val-y2").value) || 0, parseFloat(row.querySelector(".val-y3").value) || 0],
+                        WE: [0, 1, 2, 3, 4].map(i => parseFloat(row.querySelector(`.val-we${i}`).value) || 0),
+                        WR: [0, 1, 2, 3, 4, 5, 6, 7, 8].map(i => parseFloat(row.querySelector(`.val-wr${i}`).value) || 0)
+                    });
+                });
+                return schools;
+            }
+
+            function randomNormal(mean = 0, stdev = 1) {
+                let u = 1 - Math.random(); let v = Math.random();
+                return (Math.sqrt(-2.0 * Math.log(u)) * Math.cos(2.0 * Math.PI * v)) * stdev + mean;
+            }
+
+            function sampleWithoutReplacement(array, n) {
+                let result = new Array(n), len = array.length, taken = new Array(len);
+                if (n > len) n = len;
+                while (n--) {
+                    let x = Math.floor(Math.random() * len);
+                    result[n] = array[x in taken ? taken[x] : x];
+                    taken[x] = --len in taken ? taken[len] : len;
+                }
+                return result;
+            }
+
+            // === 第3型: 多段階選抜方式の評価ロジック ===
+            function evaluateMultiStage(applicantsIds, targetSchool, students) {
+                if (applicantsIds.length === 0) return [];
+
+                let apps = applicantsIds.map(id => {
+                    let s = students[id];
+                    return { id: id, e: s.e_sums[targetSchool.id], r: s.r_sums[targetSchool.id] };
+                });
+
+                // 各ステージの定員枠を計算
+                let Q = targetSchool.Q;
+                let q1 = Math.round(Q * (targetSchool.s1.r / 100));
+                let q2 = Math.round(Q * (targetSchool.s2.r / 100));
+                let q3 = Q - q1 - q2;
+                if (q3 < 0) q3 = 0; // 比率設定エラーの安全措置
+
+                let currentPool = [...apps];
+                let rankedApps = [];
+
+                // 共通のステージ処理関数（残りのプールから指定枠数だけ合格者を抜いて優先度を付与）
+                function processStage(pool, quota, alpha, beta, baseScore, stageName) {
+                    if (quota <= 0 || pool.length === 0) return pool;
+                    // そのステージの比重でスコア計算
+                    pool.forEach(a => a.temp_score = (a.e * alpha) + (a.r * beta));
+                    // 降順ソート
+                    pool.sort((a, b) => b.temp_score - a.temp_score);
+
+                    let passed = pool.slice(0, quota);
+                    let failed = pool.slice(quota);
+
+                    passed.forEach((a, i) => {
+                        a.score = baseScore - i; // 最上位から順に絶対スコアを付与
+                        a.status = `${stageName}(${i + 1}位/スコア:${Math.round(a.temp_score)})`;
+                        rankedApps.push(a);
+                    });
+                    return failed; // 漏れた生徒を次のステージへ引き継ぐ
+                }
+
+                // 1. 第1次選考
+                currentPool = processStage(currentPool, q1, targetSchool.s1.a, targetSchool.s1.b, 300000, "第1次枠");
+                // 2. 第2次選考
+                currentPool = processStage(currentPool, q2, targetSchool.s2.a, targetSchool.s2.b, 200000, "第2次枠");
+                // 3. 第3次選考
+                currentPool = processStage(currentPool, q3, targetSchool.s3.a, targetSchool.s3.b, 100000, "第3次枠");
+
+                // 4. 定員超過（不合格圏）
+                currentPool.forEach((a, i) => {
+                    a.score = a.e + a.r; // 最低優先度として単純加算値で並べる
+                    a.status = "圏外(定員超過)";
+                    rankedApps.push(a);
+                });
+
+                // 最終的な優先度（score）で全体を降順ソートして返す
+                rankedApps.sort((a, b) => b.score - a.score);
+                return rankedApps;
+            }
+
+            // === メインのDAシミュレーション ===
+            function simulateOneRound(numStudents, schools, sigma, numPrefs, enableLogging = false) {
+                const numSchools = schools.length;
+                const totalCapacity = schools.reduce((sum, sch) => sum + sch.Q, 0);
+                let logs = [];
+
+                let students = [];
+                for (let i = 0; i < numStudents; i++) {
+                    let dv = 50.0 + Math.random() * 15.0;
+                    let E = Array.from({ length: 5 }, () => Math.min(100, Math.max(0, Math.round(60 + 15 * (dv + randomNormal(0, sigma) - 50) / 10))));
+                    let genR = () => Math.min(5, Math.max(1, Math.round(3 + (dv - 50) / 10 + randomNormal(0, sigma / 3))));
+                    let R1 = Array.from({ length: 9 }, genR), R2 = Array.from({ length: 9 }, genR), R3 = Array.from({ length: 9 }, genR);
+                    students.push({ id: i, dv: dv, E: E, R1: R1, R2: R2, R3: R3, prefs: [], e_sums: {}, r_sums: {} });
+                }
+
+                let schoolIds = schools.map(s => s.id);
+
+                for (let i = 0; i < numStudents; i++) {
+                    let s = students[i];
+                    s.prefs = sampleWithoutReplacement(schoolIds, numPrefs);
+                    for (let j = 0; j < numSchools; j++) {
+                        let sch = schools[j];
+                        let e_sum = 0, r_sum = 0;
+                        for (let k = 0; k < 5; k++) e_sum += s.E[k] * sch.WE[k];
+                        for (let k = 0; k < 9; k++) r_sum += ((s.R1[k] * sch.Y[0]) + (s.R2[k] * sch.Y[1]) + (s.R3[k] * sch.Y[2])) * sch.WR[k];
+                        s.e_sums[j] = e_sum;
+                        s.r_sums[j] = r_sum;
+                    }
+                }
+
+                let freeStudents = students.map(s => s.id);
+                let proposalIndex = new Array(numStudents).fill(0);
+                let matches = {};
+                for (let j = 0; j < numSchools; j++) matches[j] = [];
+
+                if (enableLogging) logs.push(`[開始] 受験生:${numStudents}人 / 総定員:${totalCapacity}人`);
+
+                while (freeStudents.length > 0) {
+                    let sid = freeStudents.shift();
+                    let s = students[sid];
+                    let pIdx = proposalIndex[sid];
+
+                    if (pIdx >= s.prefs.length) continue;
+
+                    let targetSchoolId = s.prefs[pIdx];
+                    let targetSchool = schools[targetSchoolId];
+                    proposalIndex[sid]++;
+
+                    matches[targetSchoolId].push(sid);
+
+                    if (enableLogging) logs.push(`<br><span class="log-apply">[提案] 生徒${sid} ➔ ${targetSchool.name} に出願 (現在出願者 ${matches[targetSchoolId].length}人 / 定員 ${targetSchool.Q}人)</span>`);
+
+                    // 【多段階選抜による再評価とソート】
+                    let evalResult = evaluateMultiStage(matches[targetSchoolId], targetSchool, students);
+
+                    matches[targetSchoolId] = evalResult.map(a => a.id);
+
+                    if (matches[targetSchoolId].length > targetSchool.Q) {
+                        let rejectedObj = evalResult.pop(); // 定員超過分をキック
+                        matches[targetSchoolId].pop();
+                        freeStudents.push(rejectedObj.id);
+
+                        if (enableLogging) {
+                            if (rejectedObj.id === sid) {
+                                logs.push(`<span class="log-reject">  ✖ 生徒${sid} は定員オーバーのため即時拒否されました [理由: ${rejectedObj.status}]</span>`);
+                            } else {
+                                let myStatus = evalResult.find(a => a.id === sid).status;
+                                logs.push(`<span class="log-accept">  ✔ 生徒${sid} は保留されました [判定: ${myStatus}]</span>`);
+                                logs.push(`<span class="log-info">  ➤ 【玉突き発生】順位が押し出された 生徒${rejectedObj.id} が拒否されました [転落先: ${rejectedObj.status}]</span>`);
+                            }
+                        }
+                    } else {
+                        if (enableLogging) {
+                            let myStatus = evalResult.find(a => a.id === sid).status;
+                            logs.push(`<span class="log-accept">  ✔ 枠に余裕があるため 生徒${sid} は保留されました [暫定判定: ${myStatus}]</span>`);
+                        }
+                    }
+                }
+
+                if (enableLogging) logs.push(`<br><span class="log-end">【マッチング完了】</span>`);
+
+                let sortedByDV = [...students].sort((a, b) => b.dv - a.dv);
+                let topTierIds = new Set(sortedByDV.slice(0, Math.min(totalCapacity, numStudents)).map(s => s.id));
+                let admittedIds = new Set();
+                for (let j = 0; j < numSchools; j++) matches[j].forEach(id => admittedIds.add(id));
+
+                let rejectedTopTierCount = 0;
+                topTierIds.forEach(id => { if (!admittedIds.has(id)) rejectedTopTierCount++; });
+
+                return enableLogging ? logs : rejectedTopTierCount;
+            }
+
+            // === 実行コントロール ===
+            function runMonteCarlo() {
+                clearError();
+                const iterations = parseInt(document.getElementById('iterations').value);
+                const numStudents = parseInt(document.getElementById('num_students').value);
+                const numPrefs = parseInt(document.getElementById('num_prefs').value);
+                const sigma = parseFloat(document.getElementById('sigma').value);
+                const schools = getSchoolsData();
+                if (schools.length === 0) return logError("高校が設定されていません。");
+
+                document.getElementById('log-viewer').style.display = 'none';
+                const totalCapacity = schools.reduce((sum, sch) => sum + sch.Q, 0);
+
+                let sum = 0, max = 0, zeroCount = 0;
+                let results = [];
+
+                const btn = document.getElementById('btn-run-stats');
+                const originalText = btn.innerText;
+                btn.disabled = true; btn.innerText = "計算中...";
+
+                setTimeout(() => {
+                    try {
+                        for (let i = 0; i < iterations; i++) {
+                            let rejectedCount = simulateOneRound(numStudents, schools, sigma, numPrefs, false);
+                            results.push(rejectedCount);
+                            sum += rejectedCount;
+                            if (rejectedCount > max) max = rejectedCount;
+                            if (rejectedCount === 0) zeroCount++;
+                        }
+
+                        document.getElementById('stats-container').style.display = 'flex';
+                        document.getElementById('resultChart').style.display = 'block';
+                        document.getElementById('stat-avg').innerText = (sum / iterations).toFixed(2) + " 人";
+                        document.getElementById('stat-max').innerText = max + " 人";
+                        document.getElementById('stat-prob').innerText = ((zeroCount / iterations) * 100).toFixed(1) + " %";
+
+                        let frequency = {};
+                        for (let i = 0; i <= max; i++) frequency[i] = 0;
+                        results.forEach(r => frequency[r]++);
+
+                        drawChart(Object.keys(frequency), Object.values(frequency), totalCapacity);
+                    } catch (e) { logError(e.message); }
+                    finally { btn.disabled = false; btn.innerText = originalText; }
+                }, 100);
+            }
+
+            function runSingleAndView() {
+                clearError();
+                const numStudents = parseInt(document.getElementById('num_students').value);
+                const numPrefs = parseInt(document.getElementById('num_prefs').value);
+                const sigma = parseFloat(document.getElementById('sigma').value);
+                const schools = getSchoolsData();
+                if (schools.length === 0) return logError("高校が設定されていません。");
+
+                document.getElementById('stats-container').style.display = 'none';
+                document.getElementById('resultChart').style.display = 'none';
+                const viewer = document.getElementById('log-viewer');
+                viewer.style.display = 'block';
+
+                if (numStudents > 300) {
+                    viewer.innerHTML = `<span class="log-reject">※描画負荷軽減のため、ビューイングモードでは受験生数を300人以下に設定してください（現在${numStudents}人）。</span>`;
+                    return;
+                }
+                viewer.innerHTML = "実行中...";
+
+                setTimeout(() => {
+                    try {
+                        let logs = simulateOneRound(numStudents, schools, sigma, numPrefs, true);
+                        viewer.innerHTML = logs.join("<br>");
+                    } catch (e) { logError(e.message); viewer.innerHTML = "エラー発生"; }
+                }, 50);
+            }
+
+            function drawChart(labels, dataPoints, totalCapacity) {
+                const ctx = document.getElementById('resultChart').getContext('2d');
+                if (myChart) myChart.destroy();
+                myChart = new Chart(ctx, {
+                    type: 'bar',
+                    data: {
+                        labels: labels,
+                        datasets: [{ label: '発生頻度', data: dataPoints, backgroundColor: 'rgba(142, 68, 173, 0.7)' }]
+                    },
+                    options: {
+                        responsive: true,
+                        scales: {
+                            y: { beginAtZero: true, title: { display: true, text: '頻度' } },
+                            x: { title: { display: true, text: `上位層（定員 ${totalCapacity}名）のあぶれ人数` } }
+                        }
+                    }
+                });
+            }
+        });
+    </script>
+</body>
+
+</html>
